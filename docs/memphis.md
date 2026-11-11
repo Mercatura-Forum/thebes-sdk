@@ -192,7 +192,7 @@ contract has never seen. It is the same shape as Internet Identity's per-fronten
 
 **`mode`**: `"popup"` (default), `"redirect"`, or `"auto"`: a popup that falls
 back to a full-page redirect when the browser blocks it. Use `"auto"` in
-production: an in-app WebView (Instagram, LinkedIn) and iOS Safari outside a
+a live app: an in-app WebView (Instagram, LinkedIn) and iOS Safari outside a
 gesture will block a popup, and without the fallback those users simply cannot
 sign in. In redirect mode `useMemphisConnect` collects the answer on the next
 page load; if you drive `window.memphis` directly, call `memphis.resume()`
@@ -250,9 +250,7 @@ answer is delivered only to the origin it claimed:
 Both are the browser's to enforce, which is what makes them worth relying on.
 Widening the target origin to `"*"`, or accepting a return URL on a different
 origin than the claimed one, removes the only thing protecting every app on the
-chain. This is tested rather than believed, `e2e_origin_lie.py`, with an
-anti-vacuity control proving the ceremony actually ran before the attacker got
-nothing.
+chain.
 
 > The redirect token arrives in the URL **fragment**, never the query string, so
 > it is not sent to your server and does not appear in a `Referer` header or an
@@ -489,12 +487,12 @@ boundary. It is not the same clock and the two must not be merged.
 
 | | Pin | Note |
 | --- | --- | --- |
-| `thebes-lib` | `#v1.0.0` | First tag with origin-scoping, `_u` bindings and `async*`. **`v0.4.0` and earlier call `whoami`, which resolves a token at any origin.** |
+| `thebes-lib` | `#v1.0.0` | First tag with origin-scoping, `_u` bindings and `async*`. |
 | `@thebes/sdk` | current tag | Needs the `/api/v1/canister/` route, `residentKey: "required"`, and confirm-before-mint. |
 
 Example repositories vendor a snapshot of both under `motoko/thebes-lib` and
 `frontend/vendor/@thebes/sdk`. A snapshot is frozen at the moment it was taken,
-when a shared library misbehaves, **diff it against the copy a working production
+when a shared library misbehaves, **diff it against the copy a working live
 app uses**, not against the newest tag; a published copy can be older than a
 product tree.
 

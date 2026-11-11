@@ -84,8 +84,8 @@ export function useMemphis(): MemphisAuth {
   const confirmPhrase = useCallback(() => { phraseAnswer.current?.(true) }, [])
   const cancelPhrase = useCallback(() => { phraseAnswer.current?.(false) }, [])
 
-  // A new identity needs THREE factors (Memphis INV-MEM-1, MIN_FACTORS_AT_SIGNUP
-  // = 3): this device's passkey, a second passkey, and a
+  // A new identity needs THREE factors (Memphis MIN_FACTORS_AT_SIGNUP = 3):
+  // this device's passkey, a second passkey, and a
   // recovery-phrase key. All three sign the SAME registration challenge, so
   // they land as one atomic `register`.
   //
@@ -152,9 +152,8 @@ export function useMemphis(): MemphisAuth {
     } catch (e) {
       const code = (e as { code?: string } | null)?.code
       if (code === 'CANCELLED') { setError('Registration cancelled, nothing was created.'); return }
-      // Say what the canister said. The earlier client passed the OUTER Result
-      // tag to its error decoder, so every failure read "NotAuthenticated" and
-      // sent people looking at their passkey instead of at the rule they hit.
+      // Say what the canister said: the rule the person hit, not a generic
+      // "NotAuthenticated".
       const msg = e instanceof Error ? e.message : String(e)
       const detail = (e as { detail?: string } | null)?.detail
       setError(detail && detail !== msg ? `${msg}, ${detail}` : msg)

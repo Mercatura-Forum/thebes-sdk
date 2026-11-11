@@ -1,10 +1,10 @@
 !function(){"use strict";const e=location.origin.includes("memphis.mercaturaforum.com")?"":"https://memphis.mercaturaforum.com",t={NULL:-1,BOOL:-2,NAT:-3,INT:-4,NAT8:-5,NAT16:-6,NAT32:-7,NAT64:-8,INT8:-9,INT16:-10,INT32:-11,INT64:-12,FLOAT32:-13,FLOAT64:-14,TEXT:-15,RESERVED:-16,EMPTY:-17,OPT:-18,VEC:-19,RECORD:-20,VARIANT:-21,FUNC:-22,SERVICE:-23,PRINCIPAL:-24};function n(e){"number"==typeof e&&(e=BigInt(e));const t=[];for(;;){let n=Number(0x7fn&e);if(0n===(e>>=7n))return t.push(n),t;t.push(128|n)}}function r(e){"number"==typeof e&&(e=BigInt(e));const t=[];for(;;){let n=Number(0x7fn&e);const r=!!(64&n);if(0n===(e>>=7n)&&!r||-1n===e&&r)return t.push(n),t;t.push(128|n)}}function o(e,t){let n,r=0n,o=0n;do{n=e[t++],r|=BigInt(127&n)<<o,o+=7n}while(128&n);return[r,t]}function s(e,t){let n,r=0n,o=0n;for(;;)if(n=e[t++],r|=BigInt(127&n)<<o,o+=7n,!(128&n))return o<64n&&64&n&&(r|=-(1n<<o)),[r,t]}const c=new TextEncoder,u=new TextDecoder;function a(e){let t=0n;for(const n of c.encode(e))t=223n*t+BigInt(n)&0xffffffffn;return Number(t)}function i(e){if(e&&"object"==typeof e&&"type"in e)return e;if("string"==typeof e)return{type:"text",value:e};if("boolean"==typeof e)return{type:"bool",value:e};if("bigint"==typeof e)return{type:"nat",value:e};if("number"==typeof e)return{type:"nat",value:BigInt(e)};if(null==e)return{type:"null"};if(Array.isArray(e))return{type:"vec",inner:{type:"text"},value:e};throw new Error("cannot infer Candid type for "+JSON.stringify(e))}function l(e,t){"number"==typeof t&&t<0?e.push(...r(t)):e.push(...n(t))}function f(e,o,s,c){switch((e=i(e)).type){case"null":return t.NULL;case"bool":return t.BOOL;case"nat":return t.NAT;case"int":return t.INT;case"text":return t.TEXT;case"principal":return t.PRINCIPAL;case"opt":{const n=f(e.inner||{type:"text"},o,s,c),u=s.n++;return o.push(...r(t.OPT)),l(o,n),u}case"vec":{const n=f(e.inner||{type:"text"},o,s,c),u=s.n++;return o.push(...r(t.VEC)),l(o,n),u}case"record":{const u=Object.keys(e.fields||{}).map(t=>{const n=i(e.fields[t]);return{name:t,hash:a(t),val:n}}).sort((e,t)=>e.hash-t.hash),p=u.map(e=>f(e.val,o,s,c)),h=s.n++;o.push(...r(t.RECORD)),o.push(...n(u.length));for(let e=0;e<u.length;e++)o.push(...n(u[e].hash)),l(o,p[e]);return e._sortedFields=u,h}default:throw new Error("unknown Candid type: "+e.type)}}function p(e,t){switch((t=i(t)).type){case"null":return;case"bool":return void e.push(t.value?1:0);case"nat":return void e.push(...n(t.value));case"int":return void e.push(...r(t.value));case"text":{const r=c.encode(String(null==t.value?"":t.value));e.push(...n(r.length));for(const t of r)e.push(t);return}case"principal":{e.push(1);const r=d(t.value);e.push(...n(r.length));for(const t of r)e.push(t);return}case"opt":return null===t.value||void 0===t.value?void e.push(0):(e.push(1),void p(e,i(t.value)));case"vec":e.push(...n(t.value.length));for(const n of t.value)p(e,i(n));return;case"record":for(const n of t._sortedFields)p(e,n.val);return;default:throw new Error("unknown Candid value type: "+t.type)}}function h(e){let t="";for(let n=0;n<e.length;n++)t+=e[n].toString(16).padStart(2,"0");return t}function d(e){e.startsWith("0x")&&(e=e.slice(2));const t=new Uint8Array(e.length/2);for(let n=0;n<t.length;n++)t[n]=parseInt(e.substr(2*n,2),16);return t}function y(e){const t=new Uint8Array(e);return crypto.getRandomValues(t),t}const m="4449444c0000";
 
-  // ─── browser identity + signed transport (INV-SENDER-AUTH, V150) ────────────
+  // ─── browser identity + signed transport ─────────────────────────────────────
   // The chain refuses an unsigned call that names a sender. This browser holds
   // ONE Ed25519 key, made on first use and kept in IndexedDB (non-extractable
   // where the browser has WebCrypto Ed25519), and every update is signed with
-  // it over egypt-state's Call signing payload. The sender is the key's public
+  // it over the chain's call signing payload. The sender is the key's public
   // key; the node hands the canister the IC self-authenticating principal of
   // that key, SHA-224(DER-SPKI(pk)) ‖ 0x02 (29 bytes), and `identity()` returns
   // exactly that principal, so a page comparing a stored member id with
@@ -44,10 +44,21 @@
     return b;
   }
   function lenPrefixed(b) { return concatBytes(u32be(b.length), b); }
-  // egypt-state message.rs IngressMessage::signing_payload() for a Call (tag 0x02).
+  // The call signing payload (tag 0x02).
   function callSigningPayload(canisterId, method, argBytes, senderBytes, nonce) {
     return concatBytes(utf8.encode("egypt-l1-ingress-v1"), Uint8Array.of(0x02), u64be(canisterId),
       lenPrefixed(utf8.encode(method)), lenPrefixed(argBytes), lenPrefixed(senderBytes), u64be(nonce));
+  }
+
+  // The query signing payload: a query that names a sender proves it. Its
+  // domain tag is length-prefixed (the payload starts 00 00 00 0f), so a query signature can never pass as a call's,
+  // whose payload starts with "egypt-l1-ingress-v1"; an expiry (nanoseconds since the epoch) replaces the nonce.
+  const QUERY_DOMAIN = utf8.encode("THEBES-QUERY-v1");
+  // Two minutes ahead: inside the node's five-minute window, with room for this machine's clock to be off.
+  const QUERY_EXPIRY_MS = 120000;
+  function querySigningPayload(canisterId, method, argBytes, senderBytes, expiryNs) {
+    return concatBytes(lenPrefixed(QUERY_DOMAIN), u64be(canisterId), lenPrefixed(utf8.encode(method)),
+      lenPrefixed(argBytes), lenPrefixed(senderBytes), u64be(expiryNs));
   }
 
   // SHA-224 (FIPS 180-4 §6.3): SHA-256 with its own initial value, truncated to
@@ -97,7 +108,7 @@
     for (let j = 0; j < 7; j++) ov.setUint32(4 * j, H[j]);
     return out;
   }
-  // egypt-wasm canister.rs ed25519_pubkey_to_principal (= candid Principal::self_authenticating).
+  // The self-authenticating principal of an Ed25519 key (= candid Principal::self_authenticating).
   const ED25519_SPKI_PREFIX = Uint8Array.of(0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00);
   function principalOf(publicKey) {
     return concatBytes(sha224(concatBytes(ED25519_SPKI_PREFIX, publicKey)), Uint8Array.of(0x02));
@@ -261,6 +272,13 @@
     try { localStorage.setItem(NONCE_KEY, String(nonce)); } catch (_) { /* no storage */ }
     return nonce;
   }
+  async function signQuery(canisterId, method, argHex) {
+    await ready();
+    const arg = null == argHex ? "4449444c0000" : argHex;
+    const expiry = BigInt(Date.now() + QUERY_EXPIRY_MS) * 1000000n;
+    const signature = await signPayload(querySigningPayload(Number(canisterId), method, d(arg), keyRecord.publicKey, expiry));
+    return { sender: cached.publicKey, expiry: expiry.toString(), signature: h(signature) };
+  }
   // A nonce refused as already used never executed, so the call is re-signed
   // with a new nonce (two tabs of one browser can race on the same key).
   const NONCE_REPLAY = /^replay: nonce \d+ already used/;
@@ -312,17 +330,27 @@
         return receipt;
       }
     },
-    // Queries are not signed (the chain does not check a query's caller, V151):
-    // they name this browser's key so a canister's caller-scoped reads match
-    // its updates.
+    querySigningPayload,
+    // The signed fields of one /api/query body ({ sender, expiry, signature }), by this browser's key. A node answers a
+    // query that names a sender as that sender only with these; without them it answers as anonymous. The expiry is a
+    // decimal string: nanoseconds do not fit a JavaScript number.
+    signQuery,
+    // A query names this browser's key, signed, so a canister's caller-scoped reads see the same caller as its updates.
+    // Naming another sender sends it unsigned: the node then answers as anonymous (it never refuses the query).
     callQuery: async function (canisterId, method, argHex, opts) {
       opts = opts || {};
-      let sender = opts.sender;
-      if (sender == null) { await ready(); sender = cached.publicKey; }
+      const arg = null == argHex ? m : argHex;
+      await ready();
+      let fields;
+      if (opts.sender == null || opts.sender === cached.publicKey) {
+        fields = await signQuery(canisterId, method, arg);
+      } else {
+        fields = { sender: opts.sender };
+      }
       return await fetch(e + "/api/query", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ canister_id: Number(canisterId), method, arg: null == argHex ? m : argHex, sender }),
+        body: JSON.stringify({ canister_id: Number(canisterId), method, arg, ...fields }),
       }).then((res) => res.json()).catch(() => ({}));
     },
   };
