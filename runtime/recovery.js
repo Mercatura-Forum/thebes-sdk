@@ -3,7 +3,7 @@
 // A recovery phrase is a BIP39 mnemonic whose derived P-256 key is registered
 // as a StoredFactor of kind RecoveryPhrase. Sign-in with the phrase rebuilds
 // the SAME key and produces the same WebAuthn-shaped assertion envelope a
-// platform authenticator would, so the canister's INV-MEM-7 verification is
+// platform authenticator would, so the canister's assertion check is
 // identical for both, no server-side special case, zero devices required.
 //
 // Everything here is client-side and deterministic:

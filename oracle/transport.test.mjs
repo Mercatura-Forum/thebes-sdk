@@ -98,7 +98,7 @@ function check(name, ok, detail) {
 {
   let attempts = 0, nonceAsked = 0;
   const { pk, settle } = runtime((url) => {
-    if (url.endsWith("/api/call")) { attempts++; if (attempts === 1) return json({ status: "error", error: "rss_backpressure" }, 503); if (attempts === 2) return json({ error: "validator unreachable" }, 502); return json({ queued: true, message_hash: "cc".repeat(32) }); }
+    if (url.endsWith("/api/call")) { attempts++; if (attempts === 1) return json({ status: "error", error: "rss_backpressure" }, 503); if (attempts === 2) return json({ error: "upstream unreachable" }, 502); return json({ queued: true, message_hash: "cc".repeat(32) }); }
     if (url.includes("/api/next_nonce")) { nonceAsked++; return json({ next_nonce: 0, is_fresh_sender: true }); }
     if (url.includes("/api/receipt")) return json({ found: true, status: "success", lifecycle: "success", reply: HEX_REPLY });
     throw new Error("unexpected " + url);
@@ -270,8 +270,8 @@ const FACTOR = (cred) => ({ credential_id: cred, cose_pub_key_bytes: new Uint8Ar
 }
 
 // ── every update is signed by the key it names ──
-// The payload is rebuilt here independently of the runtime, from egypt-state message.rs
-// IngressMessage::signing_payload() for a Call: domain, 0x02, cid u64be, then u32be-length-
+// The payload is rebuilt here independently of the runtime, from the protocol's call
+// signing payload: domain, 0x02, cid u64be, then u32be-length-
 // prefixed method / arg / sender, then nonce u64be.
 function callPayload(cid, method, arg, sender, nonce) {
   const u32 = (n) => { const b = Buffer.alloc(4); b.writeUInt32BE(n); return b; };

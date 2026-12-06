@@ -155,7 +155,7 @@ export function resumeFromRedirect(): ConnectSession | null {
  * `await` anything before it: an await ends the gesture, which is the most
  * common way this stops working on iPhone.
  *
- * `mode: 'auto'` is the right default for production. An in-app browser (a link
+ * `mode: 'auto'` is the right default for a live app. An in-app browser (a link
  * opened from WhatsApp, Instagram or LinkedIn) and iOS Safari outside a gesture
  * both block popups, and without the redirect fallback those visitors cannot
  * sign in at all.

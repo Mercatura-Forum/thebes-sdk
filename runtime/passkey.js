@@ -2,8 +2,8 @@
  * Memphis passkey sign-in client (browser, no framework).
  *
  * Talks to:
- *   POST /api/call                    (boundary passthrough → validator /api/call)
- *   GET  /api/receipt?hash=<hex>      (boundary passthrough → validator /api/receipt)
+ *   POST /api/call                    (boundary passthrough)
+ *   GET  /api/receipt?hash=<hex>      (boundary passthrough)
  *   POST /api/v1/canister/921/query   (boundary query passthrough)
  *
  * Surface exposed at window.MemphisPasskey:
@@ -866,7 +866,7 @@
 
     function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
-    // ─── signed transport (INV-SENDER-AUTH, V150) ──────────────────────────
+    // ─── signed transport ──────────────────────────────────────────────────
     // The chain refuses an unsigned call that names a sender. Every update here
     // is signed by an Ed25519 key made for that one message: the sender is the
     // key's public key and nonce 0 is its first and only nonce. A resubmission
@@ -889,7 +889,7 @@
         return b;
     }
     function lenPrefixed(b) { return concat(u32be(b.length), b); }
-    // egypt-state message.rs IngressMessage::signing_payload() for a Call (tag 0x02).
+    // The call signing payload (tag 0x02).
     function callSigningPayload(canisterId, method, argBytes, senderBytes, nonce) {
         return concat(utf8.encode("egypt-l1-ingress-v1"), Uint8Array.of(0x02), u64be(canisterId),
             lenPrefixed(utf8.encode(method)), lenPrefixed(argBytes), lenPrefixed(senderBytes), u64be(nonce));
@@ -1234,19 +1234,18 @@
     //      works on iOS/macOS Safari and Android, which don't emit "packed").
     //   2. get() immediately produces a real "webauthn.get" assertion over the
     //      same challenge, a standard ECDSA-P256 sig over
-    //      authData ‖ SHA-256(clientDataJSON). The canister's INV-MEM-7
-    //      verifier REQUIRES clientDataJSON.type == "webauthn.get" (see
-    //      crates/memphis-webauthn verify_assertion), so the create-only
-    //      ("webauthn.create") path is rejected.
+    //      authData ‖ SHA-256(clientDataJSON). The canister's assertion
+    //      check REQUIRES clientDataJSON.type == "webauthn.get", so the
+    //      create-only ("webauthn.create") path is rejected.
     // Two user-presence prompts (one per ceremony); works on every device.
     async function webauthnCreate(challengeBytes, displayName) {
         // create()+get() PAIR over the same challenge. create() with
         // attestation:"none" mints the credential (we only need the COSE public
         // key from authData, no attStmt, so it works on iOS/macOS Safari and
         // Android which return "none"). An immediate get() yields a real
-        // "webauthn.get" assertion, which the canister's INV-MEM-7 REQUIRES
-        // (clientDataJSON.type must be "webauthn.get", see crates/memphis-webauthn
-        // verify_assertion). Two user-presence prompts; works on every device.
+        // "webauthn.get" assertion, which the canister's assertion check REQUIRES
+        // (clientDataJSON.type must be "webauthn.get"). Two user-presence
+        // prompts; works on every device.
         let created;
         try {
         created = await navigator.credentials.create({
@@ -1866,7 +1865,7 @@
     // A RecoveryPhrase factor is a client-side BIP39-derived P-256 key
     // (recovery.js / global.MemphisRecovery); its assertions are synthetic but
     // byte-shape-identical to a platform authenticator's, so the canister's
-    // INV-MEM-7 path verifies both the same way.
+    // assertion check verifies both the same way.
 
     const TY_NULL = -1;
     const TY_VARIANT = -21;
@@ -2043,7 +2042,7 @@
     // signed by the phrase-derived key instead: authenticatorData =
     // rpIdHash ‖ flags(UP|UV) ‖ signCount(0); clientDataJSON carries the
     // challenge (base64url) and THIS page's origin; the ECDSA message is
-    // authData ‖ SHA-256(clientDataJSON), exactly what INV-MEM-7 verifies.
+    // authData ‖ SHA-256(clientDataJSON), exactly what the canister verifies.
     async function buildRecoveryAssertion(identity, challengeBytes) {
         const rpIdHash = await sha256b(utf8.encode(RP_ID));
         const authData = concat(rpIdHash, new Uint8Array([0x05]), new Uint8Array(4));

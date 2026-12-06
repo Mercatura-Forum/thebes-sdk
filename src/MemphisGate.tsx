@@ -44,7 +44,7 @@ export function MemphisGate({ children }: { appName?: string; tagline?: string; 
 
 /** The recovery-phrase step of a new-identity ceremony.
  *
- *  Memphis needs three factors to create an identity (INV-MEM-1): a device
+ *  Memphis needs three factors to create an identity: a device
  *  passkey, a second passkey, and this phrase. It is shown BEFORE any passkey
  *  prompt, because it is the one factor a person has to transcribe, and it is
  *  rendered by the gate rather than the chip so that it is a full overlay, not

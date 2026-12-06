@@ -2,17 +2,15 @@
 """Audit every copy of the Memphis passkey runtime on this machine against SDK main.
 
 The rule (Sep 13, 2026): every `passkey.js` and `memphis-connect.js` an app ships is a
-copy of `thebes-sdk/runtime/`, never a fork. A copy that drifts silently keeps a bug the
-SDK has already fixed; Proofly kept `pubKeyCredParams: [{alg: -7}]` for a day after the
-algorithm fix and its users could not sign in. This script finds such copies before a
-person does.
+copy of `thebes-sdk/runtime/`, never a fork. A copy that drifts keeps behaviour the SDK
+has since replaced. This script finds such copies.
 
     python3 tools/passkey-copies-audit.py [--roots /workspace /home] [--json]
     python3 tools/passkey-copies-audit.py --live [tools/live-passkey-cids.txt]
 
 `--live` fetches passkey.js (and memphis-connect.js where present) from every deployed
 web contract listed in the cid file, through the boundary, and applies the same test to
-the bytes a browser actually loads. That is the check that would have caught Proofly.
+the bytes a browser actually loads.
 
 Exit status 0 when every copy is current, 1 when any copy is stale or carries a known
 bad pattern. A copy is CURRENT when its bytes equal the SDK file; OLD-LINEAGE when its
@@ -26,15 +24,15 @@ SDK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "runtime")
 FILES = ["passkey.js", "memphis-connect.js"]
 RETIRED = {
     "passkey.js": [
-        (re.compile(r"pubKeyCredParams:\s*\[\s*\{\s*type:\s*\"public-key\",\s*alg:\s*-7\s*\}\s*\]"), "ES256 only (pre Sep 13 algorithms fix)"),
-        (re.compile(r"timeout:\s*60000"), "60 s ceremony timeout (pre Sep 14 cross-device fix)"),
-        (re.compile(r"authenticatorSelection:\s*\{\s*userVerification"), "no residentKey (pre Aug 29 discoverable fix)"),
-        (re.compile(r"const deadline = Date\.now\(\) \+ 8000;"), "8 s receipt budget, no submission retry, no resumable registration (pre Sep 15 new-user fix)"),
-        (re.compile(r"sender: senderHex, nonce: 0 \}\)"), "unsigned call naming a sender: refused once the signed-sender gate is active (before the signed transport)"),
+        (re.compile(r"pubKeyCredParams:\s*\[\s*\{\s*type:\s*\"public-key\",\s*alg:\s*-7\s*\}\s*\]"), "older runtime: ES256 only"),
+        (re.compile(r"timeout:\s*60000"), "older runtime: 60 s ceremony timeout"),
+        (re.compile(r"authenticatorSelection:\s*\{\s*userVerification"), "older runtime: no residentKey"),
+        (re.compile(r"const deadline = Date\.now\(\) \+ 8000;"), "older runtime: 8 s receipt budget, no submission retry, no resumable registration"),
+        (re.compile(r"sender: senderHex, nonce: 0 \}\)"), "older runtime: calls are not signed"),
     ],
     "memphis-connect.js": [
-        (re.compile(r"finish\(reject, err\);"), "popup closed on failure (pre Sep 14 keep-open fix)"),
-        (re.compile(r"var timeoutMs = opts\.timeoutMs \|\| 120000;\s*\n\s*\n\s*// ── The popup"), "single timeout on the whole sign-in, no heartbeat (pre Sep 15 silence-timeout fix)"),
+        (re.compile(r"finish\(reject, err\);"), "older runtime: popup closed on failure"),
+        (re.compile(r"var timeoutMs = opts\.timeoutMs \|\| 120000;\s*\n\s*\n\s*// ── The popup"), "older runtime: single timeout on the whole sign-in, no heartbeat"),
     ],
 }
 SKIP_DIRS = {"node_modules", ".git", "target", "target-mayo5", ".cache", "__pycache__"}
