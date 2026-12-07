@@ -31,28 +31,28 @@
  * and is refused everywhere else.
  *
  * ────────────────────────────────────────────────────────────────────────────
- * THE SECURITY PROPERTY, STATED SO IT CANNOT BE QUIETLY BROKEN
+ * WHERE THE TOKEN IS DELIVERED, STATED SO IT STAYS THAT WAY
  * ────────────────────────────────────────────────────────────────────────────
- * A page may LIE about its origin in the request. It gains nothing, because the
- * answer is delivered ONLY to the origin it claimed:
+ * A page names its origin in the request, and the answer is delivered ONLY to
+ * that origin:
  *
  *   • popup mode   , `postMessage(payload, RETURN_TO)`, never `"*"`. The
- *                     browser refuses delivery when the opener's real origin is
- *                     not RETURN_TO. The liar gets silence.
+ *                     browser delivers only when the opener's real origin is
+ *                     RETURN_TO; any other opener receives nothing.
  *   • redirect mode, the browser is navigated to a return URL that must be
- *                     same-origin as the claimed origin. The credential lands on
- *                     the victim's own page, where the liar cannot read it.
+ *                     same-origin as the named origin. The credential lands on
+ *                     that site's own page and nowhere else.
  *
- * Both properties are the browser's to enforce, not ours, which is what makes
- * them worth relying on. If you ever find yourself widening the target origin to
- * `"*"`, or accepting a return URL on a different origin than the claimed one,
- * you have removed the only thing protecting every app on the chain.
+ * Both properties are guaranteed by the browser itself, not by this code, which
+ * is what makes them worth relying on. If you ever find yourself widening the
+ * target origin to `"*"`, or accepting a return URL on a different origin than
+ * the named one, you have given up that guarantee for every app on the chain.
  *
  * ⚠️ In redirect mode the token arrives in the URL FRAGMENT, never the query
  * string, so it is not sent to your server and does not appear in a `Referer`
- * header or an access log. If your app has an open redirect, it can bounce that
- * fragment to an attacker, the same failure OAuth deployments have had for
- * fifteen years. Validate your own return paths.
+ * header or an access log. An open redirect in your app could pass that fragment
+ * on to another site, a known pitfall of OAuth deployments. Validate your own
+ * return paths.
  */
 (function (global) {
   "use strict";
@@ -327,7 +327,7 @@
     // refactor that "tidies" it into an async helper will silently break it.
     var left = Math.max(0, (global.screen.width - WIDTH) / 2);
     var top = Math.max(0, (global.screen.height - HEIGHT) / 2);
-    // No `location=no`: the address bar is the anti-phishing control. A user
+    // No `location=no`: the address bar shows the person where they are. They
     // must be able to see they are on the Memphis origin before they present a
     // fingerprint.
     var win = global.open(buildUrl(connectUrl, app, opts), "memphis-connect",
