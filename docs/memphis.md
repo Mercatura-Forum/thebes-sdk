@@ -212,7 +212,7 @@ session through it rather than reaching into `window.memphis`:
 import { getSession, signIn, signOut, resumeFromRedirect, onSessionChange } from '@thebes/sdk/session'
 ```
 
-It enforces four rules:
+It keeps four rules:
 
 - **One session per origin**, keyed by origin and app name. Thebes Hosting kept
   one per page: `signup.html` held the token in a local variable and never wrote
@@ -237,26 +237,25 @@ Adopting it on a site that already has sessions? Pass `LegacySessionKey`
 entries and the old records are read once and carried over, otherwise shipping
 the shared store is itself an outage for everyone currently signed in.
 
-### The security property, and how to not break it
+### Where the token is delivered, and how to keep it that way
 
-A page may **lie** about its origin in the request. It gains nothing, because the
-answer is delivered only to the origin it claimed:
+A page names its origin in the request, and the answer is delivered only to that
+origin:
 
-- **popup**: `postMessage(payload, RETURN_TO)`, never `"*"`. The browser refuses
-  delivery when the opener's real origin is not `RETURN_TO`. The liar gets silence.
-- **redirect**: the return URL must be same-origin with the claimed origin, so
-  the credential lands on the victim's own page where the liar cannot read it.
+- **popup**: `postMessage(payload, RETURN_TO)`, never `"*"`. The browser delivers
+  only when the opener's real origin is `RETURN_TO`; any other opener receives
+  nothing.
+- **redirect**: the return URL must be same-origin with the named origin, so the
+  credential lands on that site's own page and nowhere else.
 
-Both are the browser's to enforce, which is what makes them worth relying on.
-Widening the target origin to `"*"`, or accepting a return URL on a different
-origin than the claimed one, removes the only thing protecting every app on the
-chain.
+Both are guaranteed by the browser itself, which is what makes them worth relying
+on. Widening the target origin to `"*"`, or accepting a return URL on a different
+origin than the named one, gives up that guarantee for every app on the chain.
 
 > The redirect token arrives in the URL **fragment**, never the query string, so
 > it is not sent to your server and does not appear in a `Referer` header or an
-> access log. If your app has an open redirect it can bounce that fragment to an
-> attacker, the same failure OAuth deployments have had for fifteen years.
-> Validate your own return paths.
+> access log. An open redirect in your app could pass that fragment on to another
+> site, a known pitfall of OAuth deployments. Validate your own return paths.
 
 ### If you are on the Memphis origin
 
@@ -287,7 +286,7 @@ authenticatorSelection: {
 
 This works today on Touch ID, Windows Hello, iCloud Keychain and Google Password
 Manager *even without it*, because those create discoverable credentials for
-platform attachment regardless of the request. On a roaming security key, or a
+platform attachment regardless of the request. On a roaming hardware key (USB or NFC), or a
 browser that follows the spec literally, the person registers successfully and
 can then never sign in again, and the only symptom is a sentence about the
 device not confirming the passkey, which points at their hardware rather than at
@@ -319,8 +318,8 @@ several times a day, and since registration became a three-factor ceremony,
 
 So a sign-in also returns a **refresh credential**: long-lived, but deliberately
 weak. It is pinned to one origin, it can only mint short access tokens for that
-origin, and **no path returns a master session from it**. A stolen refresh
-credential is one app's problem, never the identity's.
+origin, and **no path returns a master session from it**. A copied refresh
+credential reaches one app at most, never the identity.
 
 ```ts
 import { ensureSession } from '@thebes/sdk/session'
@@ -337,12 +336,11 @@ so a React app gets it for free.
 | Refresh, inactivity | 14 real days, re-armed on every exchange |
 | Refresh, absolute | 30 real days from the ceremony, **never** extended |
 
-**Rotation with reuse detection** is what makes a long-lived credential
-defensible (RFC 9700 §4.14). Every exchange consumes the token it was given and
-issues a new one. Presenting a spent token again is a replay or a stolen copy
-racing the real holder, and both readings end the same way: the entire chain is
-revoked, including access tokens already minted from it. A thief gets one
-window, and whoever moves second trips the alarm.
+**Rotation with reuse detection** is what keeps a long-lived credential safe to
+hold (RFC 9700 §4.14). Every exchange consumes the token it was given and issues
+a new one. A spent token presented again means two holders of one credential,
+and the answer is the same either way: the entire chain is revoked, including
+access tokens already minted from it, and the person signs in again.
 
 > ⚠️ `exchange_refresh` returns **both** halves and kills the one you presented.
 > A client that stores only the access token has silently ended its own chain.
@@ -368,12 +366,13 @@ Since 2026-08-29 an anchor is a **set of factors**, not a single passkey.
   credential id must be globally fresh.
 - **`remove_factor`** schedules removal after a **24-hour delay**, surfaced as
   `removal_effective_at_ns`; **`cancel_factor_removal`** is the owner's veto. The
-  last remaining factor is irremovable. The delay is what turns a stolen device
-  into a recoverable incident rather than an eviction.
+  last remaining factor is irremovable. The delay is what keeps a lost device from
+  costing the person their account: there is time to cancel a removal they did
+  not ask for.
 - **Recovery phrase**: a BIP-39 phrase is a first-class factor
   (`FactorKind = RecoveryPhrase`), so an account survives losing every device.
 - **`list_factors`** enumerates the calling session's factors; build your
-  "Security & recovery" screen on it.
+  "Sign-in & recovery" screen on it.
 
 > The 3-factor floor binds **at registration only**. Anchors created before it
 > keep authenticating with what they have, a floor asserted at upgrade time
@@ -512,5 +511,5 @@ product tree.
       await is possible, otherwise nobody stays signed in.
 - [ ] `passkey.js` is loaded alongside `memphis-connect.js` on any page that
       should renew silently.
-- [ ] A "Security & recovery" screen exists: list factors, add, remove (with the
+- [ ] A "Sign-in & recovery" screen exists: list factors, add, remove (with the
       24 h notice), and set a recovery phrase.
